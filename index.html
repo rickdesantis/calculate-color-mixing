@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Filament Mixer – calcolo miscele colore</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='11' cy='12' r='8' fill='%2300a3e0' fill-opacity='.85'/><circle cx='21' cy='12' r='8' fill='%23ec008c' fill-opacity='.85'/><circle cx='16' cy='21' r='8' fill='%23f4ee2a' fill-opacity='.85'/></svg>">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Filament Mixer</h1>
+        <p class="sub">Trova la miscela di filamenti più vicina al colore che vuoi stampare</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="btn ghost" id="btn-export" title="Scarica tutta la configurazione in JSON">Esporta config</button>
+      <label class="btn ghost" title="Carica una configurazione JSON">
+        Importa config
+        <input type="file" id="file-import" accept="application/json,.json" hidden>
+      </label>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ====================== CONFIG ====================== -->
+    <aside class="col config">
+      <section class="card">
+        <div class="card-head">
+          <h2>Preset filamenti</h2>
+        </div>
+        <div class="row">
+          <select id="preset-select" aria-label="Preset attivo"></select>
+        </div>
+        <div class="row">
+          <input type="text" id="preset-name" aria-label="Nome preset" placeholder="Nome preset">
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn" id="btn-preset-new">Nuovo</button>
+          <button type="button" class="btn" id="btn-preset-dup">Duplica</button>
+          <button type="button" class="btn danger" id="btn-preset-del">Elimina</button>
+          <button type="button" class="btn ghost" id="btn-preset-reset" title="Ricrea il preset CMYKW originale">Ripristina CMYKW</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Filamenti caricati</h2>
+          <span class="badge" id="slot-count"></span>
+        </div>
+        <p class="hint">Togli la spunta per escludere temporaneamente un filamento dal calcolo.</p>
+        <ul class="filaments" id="filament-list"></ul>
+        <button type="button" class="btn full" id="btn-fil-add">+ Aggiungi filamento</button>
+        <p class="warn" id="slot-warn" hidden></p>
+      </section>
+
+      <section class="card">
+        <details id="settings-details">
+          <summary><h2>Impostazioni applicazione</h2></summary>
+          <div class="settings">
+            <label>Slot filamento disponibili
+              <input type="number" id="set-maxSlots" min="1" max="16" step="1">
+            </label>
+            <label>Filamenti max per miscela
+              <select id="set-maxMix">
+                <option value="1">1</option><option value="2">2</option>
+                <option value="3">3</option><option value="4">4</option>
+              </select>
+            </label>
+            <label>Granularità proporzioni
+              <select id="set-step">
+                <option value="1">1%</option><option value="2">2%</option>
+                <option value="5">5%</option><option value="10">10%</option>
+              </select>
+            </label>
+            <label>Quota minima per filamento
+              <span class="input-unit"><input type="number" id="set-minShare" min="0" max="50" step="1"><span>%</span></span>
+            </label>
+            <label>Risultati mostrati
+              <input type="number" id="set-limit" min="1" max="30" step="1">
+            </label>
+            <label class="span2">Modello di miscelazione
+              <select id="set-model"></select>
+              <small id="model-help" class="hint"></small>
+            </label>
+          </div>
+          <p class="warn" id="work-warn" hidden></p>
+          <button type="button" class="btn ghost small" id="btn-settings-reset">Ripristina impostazioni</button>
+        </details>
+      </section>
+    </aside>
+
+    <!-- ====================== WORK ====================== -->
+    <section class="col work">
+      <section class="card target">
+        <div class="card-head">
+          <h2>Colore desiderato</h2>
+          <div class="seg" id="model-tabs" role="tablist"></div>
+        </div>
+        <div class="target-grid">
+          <div class="target-swatch" id="target-swatch">
+            <input type="color" id="target-picker" aria-label="Selettore colore">
+            <span id="target-swatch-label"></span>
+          </div>
+          <div class="target-inputs">
+            <div class="fields" id="target-fields"></div>
+            <div class="btn-row">
+              <button type="button" class="btn" id="btn-eyedropper" hidden>Contagocce</button>
+              <span class="warn inline" id="gamut-warn" hidden>Valore fuori dallo spazio sRGB: è stato adattato.</span>
+            </div>
+            <dl class="conversions" id="conversions"></dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Miscele suggerite</h2>
+          <span class="meta" id="calc-meta"></span>
+        </div>
+        <p class="warn" id="result-warn" hidden></p>
+        <ol class="results" id="results"></ol>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Mixer manuale</h2>
+          <button type="button" class="btn ghost small" id="btn-manual-clear">Azzera</button>
+        </div>
+        <p class="hint">Regola le quote a mano oppure premi “Apri nel mixer” su un risultato. Le quote vengono normalizzate a 100%.</p>
+        <div class="manual">
+          <div class="manual-sliders" id="manual-sliders"></div>
+          <div class="manual-out">
+            <div class="compare">
+              <div class="half" id="manual-target"><span>Target</span></div>
+              <div class="half" id="manual-result"><span>Miscela</span></div>
+            </div>
+            <div class="manual-info" id="manual-info"></div>
+          </div>
+        </div>
+      </section>
+
+      <p class="footnote">
+        Il calcolo è una simulazione: il risultato reale dipende da pigmenti, traslucenza, spessore e tecnica di miscelazione della stampante.
+        Stampa un campione e, se serve, correggi i codici colore dei filamenti con quelli misurati sul pezzo stampato.
+      </p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/color.js"></script>
+  <script src="js/mixer.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
